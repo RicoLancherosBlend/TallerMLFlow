@@ -1,0 +1,19 @@
+services:
+  trainmodel:
+    build: .
+    volumes:
+      - .:/usr/src/app
+    working_dir: /usr/src/app
+    command: python clf-train.py --outputTestData
+
+  servemodel:
+    build: .
+    ports:
+      - "1234:1234"
+    volumes:
+      - .:/usr/src/app
+    working_dir: /usr/src/app
+    depends_on:
+      trainmodel:
+        condition: service_completed_successfully
+    command: bash serveModel.sh clf-model

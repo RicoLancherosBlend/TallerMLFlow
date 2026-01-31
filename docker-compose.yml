@@ -1,0 +1,43 @@
+services:
+  server:
+    build: .
+    ports:
+      - "8000:5000"
+    volumes:
+      - .:/usr/src/app
+    working_dir: /usr/src/app
+    command: bash runServer.sh
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  trainmodel:
+    build: .
+    volumes:
+      - .:/usr/src/app
+    working_dir: /usr/src/app
+    depends_on:
+      server:
+        condition: service_healthy
+    command: python clf-train-registry.py http://server:5000 --outputTestData
+    environment:
+      - MLFLOW_TRACKING_URI=http://server:5000
+
+  servemodel:
+    build: .
+    ports:
+      - "1234:1234"
+    volumes:
+      - .:/usr/src/app
+    working_dir: /usr/src/app
+    depends_on:
+      trainmodel:
+        condition: service_completed_successfully
+      server:
+        condition: service_healthy
+    command: bash serveModel.sh models:/clf-model@Staging
+    environment:
+      - MLFLOW_TRACKING_URI=http://server:5000
